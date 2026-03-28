@@ -1,11 +1,12 @@
 use rand::random;
+use serde::Deserialize;
 
 use crate::{
     math::{Point3, Vec2, Vec3},
     ray::Ray,
 };
 
-#[derive(Debug, Copy, Clone, Default)]
+#[derive(Debug, Copy, Clone, Default, Deserialize)]
 pub struct CameraOpts {
     pub vfov: f64,        // Vertical view angle (field of view)
     pub lookat: Point3,   // Point camera is looking at

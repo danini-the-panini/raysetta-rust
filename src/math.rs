@@ -1,11 +1,17 @@
 use std::{fmt, ops};
 
 use rand::random;
+use serde::{Deserialize};
+use serde_with::serde_as;
 
 use crate::util::{random_in_range, EPSILON};
 
-#[derive(Debug, Clone, Copy)]
-pub struct Vector<const N: usize>(pub [f64; N]);
+#[serde_as]
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Vector<const N: usize>(
+    #[serde_as(as = "[_; N]")]
+    pub [f64; N]
+);
 
 fn gen_arr<const N: usize, T: Default + Copy, F>(gen_fn: F) -> [T; N]
 where
