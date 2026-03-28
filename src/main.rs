@@ -56,9 +56,6 @@ struct Args {
     #[arg(short, long, default_value_t = 10)]
     depth: i32,
 
-    #[arg(short, long)]
-    output: Option<String>,
-
     #[arg(long, action = clap::ArgAction::Help)]
     help: (),
 
