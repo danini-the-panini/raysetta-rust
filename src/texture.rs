@@ -1,11 +1,11 @@
-use std::{ops::Deref, rc::Rc};
+use std::{ops::Deref, sync::Arc};
 
 use crate::{
     math::{Point3, Vec2},
     rgb, Color, Image, Perlin,
 };
 
-pub trait Texture {
+pub trait Texture: Send + Sync {
     fn sample(&self, uv: &Vec2, p: &Point3) -> Color;
 }
 
@@ -70,10 +70,10 @@ impl Texture for CheckerTexture {
     }
 }
 
-pub struct ImageTexture(Rc<Image>);
+pub struct ImageTexture(Arc<Image>);
 
 impl ImageTexture {
-    pub fn new(image: Rc<Image>) -> Self {
+    pub fn new(image: Arc<Image>) -> Self {
         Self(image)
     }
 }
@@ -125,11 +125,11 @@ pub struct NoiseTexture {
     scale: f64,
     depth: i32,
     marble_axis: Option<usize>,
-    noise: Rc<Perlin>,
+    noise: Arc<Perlin>,
 }
 
 impl NoiseTexture {
-    pub fn new(scale: f64, depth: i32, marble_axis: Option<usize>, noise: Rc<Perlin>) -> Self {
+    pub fn new(scale: f64, depth: i32, marble_axis: Option<usize>, noise: Arc<Perlin>) -> Self {
         Self {
             scale,
             depth,
@@ -183,7 +183,7 @@ mod test {
     // SKIP: i think texture sampling is broken :/
     // #[test]
     // fn test_image_sample() {
-    //     let img = Rc::new(Image::from_data_url(DATA_URL).unwrap());
+    //     let img = Arc::new(Image::from_data_url(DATA_URL).unwrap());
     //     let tex = ImageTexture::new(img);
 
     //     assert_eq!(
@@ -206,8 +206,8 @@ mod test {
 
     #[test]
     fn test_noise_sample() {
-        let noise = Rc::new(load_perlin("perlin"));
-        let noise2 = Rc::new(load_perlin("perlin2"));
+        let noise = Arc::new(load_perlin("perlin"));
+        let noise2 = Arc::new(load_perlin("perlin2"));
         let tex = NoiseTexture::new(1.0, 1, None, noise.clone());
         assert_eq!(tex.sample(&vec2!(0.0), &point!(0.1)), rgb!(0.04622544));
         let tex = NoiseTexture::new(1.0, 1, Some(1), noise.clone());

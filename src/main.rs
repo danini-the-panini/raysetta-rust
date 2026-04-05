@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use clap::Parser;
 
@@ -18,6 +18,7 @@ pub mod ray;
 pub mod scene;
 pub mod texture;
 pub mod tracer;
+pub mod thread_pool;
 mod util;
 
 #[cfg(test)]
@@ -40,21 +41,26 @@ pub use texture::Texture;
 pub use tracer::Tracer;
 
 use crate::loader::load_scene;
+use crate::thread_pool::render_threaded;
+use crate::thread_pool::render_unthreaded;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None, disable_help_flag = true)]
 struct Args {
     #[arg(short, long, default_value_t = 256)]
-    width: i32,
+    width: usize,
 
     #[arg(short, long, default_value_t = 256)]
-    height: i32,
+    height: usize,
 
     #[arg(short, long, default_value_t = 10)]
     samples: i32,
 
     #[arg(short, long, default_value_t = 10)]
     depth: i32,
+
+    #[arg(short, long, default_value_t = 0)]
+    threads: usize,
 
     #[arg(long, action = clap::ArgAction::Help)]
     help: (),
@@ -67,23 +73,11 @@ fn main() {
 
     let scene = load_scene(args.scene).unwrap_or_else(|e| panic!("{}", e));
 
-    let tracer = Tracer::new(Rc::new(scene), args.width, args.height, args.samples, args.depth);
+    let tracer = Tracer::new(Arc::new(scene), args.width, args.height, args.samples, args.depth);
 
-    println!(
-        "P3\n{} {}\n255",
-        args.width, args.height
-    );
-
-    for j in 0..args.height {
-        for i in 0..args.width {
-            eprint!(
-                "\rProgress: {}% ",
-                (((j as f64) / (args.height as f64)) * 100.0) as u8
-            );
-            let color = tracer.call(i, j);
-            println!("{} {} {}", color.0, color.1, color.2);
-        }
+    if args.threads == 0 {
+        render_unthreaded(&tracer); 
+    } else {
+        render_threaded(args.threads, &tracer);
     }
-
-    eprintln!("\rDone.                   ");
 }

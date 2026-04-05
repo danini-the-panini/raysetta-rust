@@ -1,8 +1,8 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::{util::sphere_uv, vec2, Color, Ray, Texture, Vec2};
 
-pub trait Background {
+pub trait Background: Send + Sync {
     fn sample(&self, r: &Ray) -> Color;
 }
 
@@ -39,10 +39,10 @@ impl Background for GradientBackground {
     }
 }
 
-pub struct SphereMapBackground(Rc<dyn Texture>);
+pub struct SphereMapBackground(Arc<dyn Texture>);
 
 impl SphereMapBackground {
-    pub fn new(texture: Rc<dyn Texture>) -> Self {
+    pub fn new(texture: Arc<dyn Texture>) -> Self {
         Self(texture)
     }
 }
@@ -55,20 +55,20 @@ impl Background for SphereMapBackground {
     }
 }
 
-pub struct CubeMapBackground([Rc<dyn Texture>; 6]);
+pub struct CubeMapBackground([Arc<dyn Texture>; 6]);
 
 impl CubeMapBackground {
-    pub fn new(textures: [Rc<dyn Texture>; 6]) -> Self {
+    pub fn new(textures: [Arc<dyn Texture>; 6]) -> Self {
         Self(textures)
     }
 
     pub fn from_sides(
-        right: Rc<dyn Texture>,
-        left: Rc<dyn Texture>,
-        top: Rc<dyn Texture>,
-        bottom: Rc<dyn Texture>,
-        front: Rc<dyn Texture>,
-        back: Rc<dyn Texture>,
+        right: Arc<dyn Texture>,
+        left: Arc<dyn Texture>,
+        top: Arc<dyn Texture>,
+        bottom: Arc<dyn Texture>,
+        front: Arc<dyn Texture>,
+        back: Arc<dyn Texture>,
     ) -> Self {
         Self([right, left, top, bottom, front, back])
     }

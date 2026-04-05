@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rand::random;
 
@@ -11,7 +11,7 @@ use crate::{
     Point3, Vec2, Vec3,
 };
 
-pub trait Material {
+pub trait Material: Send + Sync {
     fn scatter(&self, _r_in: &Ray, _rec: &Hit) -> Option<(Color, Ray)> {
         None
     }
@@ -21,16 +21,16 @@ pub trait Material {
 }
 
 pub struct Lambert {
-    texture: Rc<dyn Texture>,
+    texture: Arc<dyn Texture>,
 }
 
 impl Lambert {
-    pub fn new(texture: Rc<dyn Texture>) -> Self {
+    pub fn new(texture: Arc<dyn Texture>) -> Self {
         Lambert { texture }
     }
 
     pub fn solid(albedo: Color) -> Self {
-        Self::new(Rc::new(SolidColor::new(albedo)))
+        Self::new(Arc::new(SolidColor::new(albedo)))
     }
 }
 
@@ -55,17 +55,17 @@ impl Material for Lambert {
 }
 
 pub struct Metal {
-    texture: Rc<dyn Texture>,
+    texture: Arc<dyn Texture>,
     fuzz: f64,
 }
 
 impl Metal {
-    pub fn new(texture: Rc<dyn Texture>, fuzz: f64) -> Self {
+    pub fn new(texture: Arc<dyn Texture>, fuzz: f64) -> Self {
         Metal { texture, fuzz }
     }
 
     pub fn solid(albedo: Color, fuzz: f64) -> Self {
-        Self::new(Rc::new(SolidColor::new(albedo)), fuzz)
+        Self::new(Arc::new(SolidColor::new(albedo)), fuzz)
     }
 }
 
@@ -134,10 +134,10 @@ impl Material for Dielectric {
     }
 }
 
-pub struct DiffuseLight(Rc<dyn Texture>);
+pub struct DiffuseLight(Arc<dyn Texture>);
 
 impl DiffuseLight {
-    pub fn new(texture: Rc<dyn Texture>) -> Self {
+    pub fn new(texture: Arc<dyn Texture>) -> Self {
         Self(texture)
     }
 }
@@ -152,13 +152,11 @@ impl Material for DiffuseLight {
 mod test {
     use super::*;
 
-    use std::rc::Rc;
-
     use crate::{hit::Hit, point, rgb, vec2, vec3, Point3, Ray, Vec2, Vec3};
 
     #[test]
     fn test_lambert_scatter() {
-        let mat = Rc::new(Lambert::solid(rgb!(0.1, 0.2, 0.3)));
+        let mat = Arc::new(Lambert::solid(rgb!(0.1, 0.2, 0.3)));
         let r = Ray::new(point!(0.0), vec3!(0.0, 1.0, 0.0), 0.75);
 
         let hit = Hit::new(
@@ -184,7 +182,7 @@ mod test {
 
     #[test]
     fn test_metal_scatter() {
-        let mat = Rc::new(Metal::solid(rgb!(0.1, 0.2, 0.3), 0.0));
+        let mat = Arc::new(Metal::solid(rgb!(0.1, 0.2, 0.3), 0.0));
         let r = Ray::new(point!(0.0), vec3!(0.0, 1.0, 0.0), 0.75);
 
         let hit = Hit::new(
@@ -209,7 +207,7 @@ mod test {
 
     #[test]
     fn test_dielectric_scatter() {
-        let mat = Rc::new(Dielectric::new(1.5));
+        let mat = Arc::new(Dielectric::new(1.5));
         let r = Ray::new(point!(0.0), vec3!(0.0, 1.0, 0.0), 0.75);
 
         let hit = Hit::new(

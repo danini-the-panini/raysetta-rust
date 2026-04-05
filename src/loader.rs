@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs, rc::Rc};
+use std::{collections::HashMap, fs, sync::Arc};
 
 use serde::Deserialize;
 use serde_with::serde_as;
@@ -78,10 +78,10 @@ struct Scene {
 
 struct Loader {
     scene: Scene,
-    noises: HashMap<String, Rc<Perlin>>,
-    images: HashMap<String, Rc<crate::Image>>,
-    textures: HashMap<String, Rc<dyn crate::Texture>>,
-    materials: HashMap<String, Rc<dyn crate::Material>>
+    noises: HashMap<String, Arc<Perlin>>,
+    images: HashMap<String, Arc<crate::Image>>,
+    textures: HashMap<String, Arc<dyn crate::Texture>>,
+    materials: HashMap<String, Arc<dyn crate::Material>>
 }
 
 impl Loader {
@@ -107,7 +107,7 @@ impl Loader {
         for (name, noise) in self.scene.noises.iter() {
             self.noises.insert(name.to_owned(), match noise {
                 Noise::Perlin { randvec, perm_x, perm_y, perm_z } => {
-                    Rc::new(Perlin::import(
+                    Arc::new(Perlin::import(
                         randvec.clone(),
                         perm_x.clone(),
                         perm_y.clone(),
@@ -120,7 +120,7 @@ impl Loader {
 
     fn make_images(&mut self) -> Result<(), String> {
         for (name, image) in self.scene.images.iter() {
-            self.images.insert(name.to_owned(), Rc::new(crate::Image::from_data_url(image.data.as_ref()).map_err(|e| {
+            self.images.insert(name.to_owned(), Arc::new(crate::Image::from_data_url(image.data.as_ref()).map_err(|e| {
                 format!("failed to load image: {}", e)
             })?));
         }
@@ -146,7 +146,7 @@ impl Loader {
 
     fn make_textures(&mut self) -> Result<(), String> {
         for (name, tex) in self.scene.textures.iter() {
-            self.textures.insert(name.to_owned(), Rc::from(self.make_texture(tex)?));
+            self.textures.insert(name.to_owned(), Arc::from(self.make_texture(tex)?));
         }
         Ok(())
     }
@@ -155,16 +155,16 @@ impl Loader {
         for (name, mat) in self.scene.materials.iter() {
             self.materials.insert(name.to_owned(), match mat {
                 Material::Lambertian { texture } => {
-                    Rc::new(Lambert::new(self.get_texture(texture)?))
+                    Arc::new(Lambert::new(self.get_texture(texture)?))
                 },
                 Material::Metal { texture, fuzz } => {
-                    Rc::new(Metal::new(self.get_texture(texture)?, *fuzz))
+                    Arc::new(Metal::new(self.get_texture(texture)?, *fuzz))
                 },
                 Material::Dielectric { refraction_index } => {
-                    Rc::new(Dielectric::new(*refraction_index))
+                    Arc::new(Dielectric::new(*refraction_index))
                 }
                 Material::DiffuseLight { texture } => {
-                    Rc::new(DiffuseLight::new(self.get_texture(texture)?))
+                    Arc::new(DiffuseLight::new(self.get_texture(texture)?))
                 }
             });
         }
@@ -234,7 +234,7 @@ impl Loader {
         })
     }
 
-    fn get_material(&self, name: &str) -> Result<Rc<dyn crate::Material>, String> {
+    fn get_material(&self, name: &str) -> Result<Arc<dyn crate::Material>, String> {
         if let Some(mat) = self.materials.get(name) {
             Ok(mat.clone())
         } else {
@@ -242,7 +242,7 @@ impl Loader {
         }
     }
 
-    fn get_texture(&self, name: &str) -> Result<Rc<dyn crate::Texture>, String> {
+    fn get_texture(&self, name: &str) -> Result<Arc<dyn crate::Texture>, String> {
         if let Some(tex) = self.textures.get(name) {
             Ok(tex.clone())
         } else {
@@ -250,7 +250,7 @@ impl Loader {
         }
     }
 
-    fn get_image(&self, name: &str) -> Result<Rc<crate::Image>, String> {
+    fn get_image(&self, name: &str) -> Result<Arc<crate::Image>, String> {
         if let Some(img) = self.images.get(name) {
             Ok(img.clone())
         } else {
@@ -258,7 +258,7 @@ impl Loader {
         }
     }
 
-    fn get_noise(&self, name: &str) -> Result<Rc<Perlin>, String> {
+    fn get_noise(&self, name: &str) -> Result<Arc<Perlin>, String> {
         if let Some(noise) = self.noises.get(name) {
             Ok(noise.clone())
         } else {

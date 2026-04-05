@@ -1,14 +1,14 @@
-use std::rc::Rc;
+use std::{sync::Arc};
 
 use crate::{
     camera::Camera, color::Color, interval::Interval, object::Object3D, ray::Ray, rgb, scene::Scene,
 };
 
 pub struct Tracer {
-    pub scene: Rc<Scene>,
+    pub scene: Arc<Scene>,
     pub camera: Camera,
-    pub width: i32,
-    pub height: i32,
+    pub width: usize,
+    pub height: usize,
     pub samples_per_pixel: i32,
     pub max_depth: i32,
 
@@ -17,9 +17,9 @@ pub struct Tracer {
 
 impl Tracer {
     pub fn new(
-        scene: Rc<Scene>,
-        width: i32,
-        height: i32,
+        scene: Arc<Scene>,
+        width: usize,
+        height: usize,
         samples_per_pixel: i32,
         max_depth: i32,
     ) -> Self {
@@ -36,10 +36,10 @@ impl Tracer {
         }
     }
 
-    pub fn width(&self) -> i32 {
+    pub fn width(&self) -> usize {
         self.width
     }
-    pub fn height(&self) -> i32 {
+    pub fn height(&self) -> usize {
         self.height
     }
     pub fn samples_per_pixel(&self) -> i32 {
@@ -49,7 +49,7 @@ impl Tracer {
         self.max_depth
     }
 
-    pub fn call(self: &Tracer, i: i32, j: i32) -> (i32, i32, i32) {
+    pub fn call(self: &Tracer, i: usize, j: usize) -> (u8, u8, u8) {
         let mut pixel_color = rgb!(0.0, 0.0, 0.0);
         for _ in 0..self.samples_per_pixel {
             let r = self.camera.get_ray(i, j);

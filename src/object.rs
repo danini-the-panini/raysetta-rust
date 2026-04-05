@@ -1,11 +1,11 @@
-use std::{cmp::Ordering, rc::Rc};
+use std::{cmp::Ordering, sync::Arc};
 
 use crate::{
     aabb::AABB, hit::Hit, int, interval::Interval, math::Point3, point, ray::Ray, util::sphere_uv,
     vec2, vec3, Material, Vec2, Vec3,
 };
 
-pub trait Object3D {
+pub trait Object3D : Send + Sync {
     fn hit(&self, r: &Ray, ray_t: Interval) -> Option<Hit>;
     fn bounding_box(&self) -> &AABB;
 }
@@ -15,12 +15,12 @@ pub struct Sphere {
     center_vec: Vec3,
     radius: f64,
     is_moving: bool,
-    material: Rc<dyn Material>,
+    material: Arc<dyn Material>,
     bbox: AABB,
 }
 
 impl Sphere {
-    pub fn new(center: Point3, radius: f64, material: Rc<dyn Material>) -> Self {
+    pub fn new(center: Point3, radius: f64, material: Arc<dyn Material>) -> Self {
         let rvec = vec3!(radius, radius, radius);
         let bbox = AABB::from_points(&(center - rvec), &(center + rvec));
         Sphere {
@@ -37,7 +37,7 @@ impl Sphere {
         center1: Point3,
         center2: Point3,
         radius: f64,
-        material: Rc<dyn Material>,
+        material: Arc<dyn Material>,
     ) -> Self {
         let rvec = vec3!(radius, radius, radius);
         let box1 = AABB::from_points(&(center1 - rvec), &(center1 + rvec));
@@ -233,7 +233,7 @@ struct Planar {
     q: Point3,
     u: Vec3,
     v: Vec3,
-    material: Rc<dyn Material>,
+    material: Arc<dyn Material>,
 
     normal: Vec3,
     d: f64,
@@ -241,7 +241,7 @@ struct Planar {
 }
 
 impl Planar {
-    fn new(q: Point3, u: Vec3, v: Vec3, material: Rc<dyn Material>) -> Self {
+    fn new(q: Point3, u: Vec3, v: Vec3, material: Arc<dyn Material>) -> Self {
         let n = u.cross(&v);
         let normal = n.unit();
         Self {
@@ -295,7 +295,7 @@ pub struct Quad {
 }
 
 impl Quad {
-    pub fn new(q: Point3, u: Vec3, v: Vec3, material: Rc<dyn Material>) -> Self {
+    pub fn new(q: Point3, u: Vec3, v: Vec3, material: Arc<dyn Material>) -> Self {
         // Compute the bounding box of all four vertices.
         let bbox_diagonal1 = AABB::from_points(&q, &(q + u + v));
         let bbox_diagonal2 = AABB::from_points(&(q + u), &(q + v));
@@ -337,7 +337,7 @@ pub struct Tri {
 }
 
 impl Tri {
-    pub fn new(a: Point3, b: Vec3, c: Vec3, material: Rc<dyn Material>) -> Self {
+    pub fn new(a: Point3, b: Vec3, c: Vec3, material: Arc<dyn Material>) -> Self {
         // Compute the bounding box of all four vertices.
         let bbox_diagonal1 = AABB::from_points(&a, &b);
         let bbox_diagonal2 = AABB::from_points(&a, &c);
@@ -375,7 +375,7 @@ impl Object3D for Tri {
 pub struct Box3D(Group);
 
 impl Box3D {
-    pub fn new(a: Point3, b: Point3, material: Rc<dyn Material>) -> Self {
+    pub fn new(a: Point3, b: Point3, material: Arc<dyn Material>) -> Self {
         // Returns the 3D box (six sides) that contains the two opposite vertices a & b.
 
         let mut sides: Vec<Box<dyn Object3D>> = Vec::default();
@@ -454,7 +454,7 @@ mod test {
     }
     #[test]
     fn test_sphere_hit() {
-        let sphere = Sphere::new(point!(5.0), 1.0, Rc::new(Mat(0)));
+        let sphere = Sphere::new(point!(5.0), 1.0, Arc::new(Mat(0)));
 
         let hit = sphere.hit(
             &Ray::new(point!(5.0, 0.0, 5.0), vec3!(0.0, 1.0, 0.0), 0.0),
@@ -467,7 +467,7 @@ mod test {
         assert_eq!(hit.t, 4.0);
         assert_eq!(hit.uv, vec2!(0.5, 0.0));
         assert!(hit.front_face);
-        assert!(Rc::ptr_eq(&hit.material, &sphere.material));
+        assert!(Arc::ptr_eq(&hit.material, &sphere.material));
 
         // from inside
         let hit = sphere.hit(
@@ -481,7 +481,7 @@ mod test {
         assert_eq!(hit.t, 1.0);
         assert_eq!(hit.uv, vec2!(0.5, 1.0));
         assert!(!hit.front_face);
-        assert!(Rc::ptr_eq(&hit.material, &sphere.material));
+        assert!(Arc::ptr_eq(&hit.material, &sphere.material));
 
         // half in range
         let hit = sphere.hit(
@@ -495,7 +495,7 @@ mod test {
         assert_eq!(hit.t, 6.0);
         assert_eq!(hit.uv, vec2!(0.5, 1.0));
         assert!(!hit.front_face);
-        assert!(Rc::ptr_eq(&hit.material, &sphere.material));
+        assert!(Arc::ptr_eq(&hit.material, &sphere.material));
 
         // out of range
         let hit = sphere.hit(
@@ -507,7 +507,7 @@ mod test {
 
     #[test]
     fn test_sphere_bounding_box() {
-        let sphere = Sphere::new(point!(5.0), 1.0, Rc::new(Mat(0)));
+        let sphere = Sphere::new(point!(5.0), 1.0, Arc::new(Mat(0)));
 
         assert_eq!(
             sphere.bounding_box(),
@@ -517,9 +517,9 @@ mod test {
 
     #[test]
     fn test_bvh_hit() {
-        let mat1: Rc<dyn Material> = Rc::new(Mat(0));
-        let mat2: Rc<dyn Material> = Rc::new(Mat(1));
-        let mat3: Rc<dyn Material> = Rc::new(Mat(2));
+        let mat1: Arc<dyn Material> = Arc::new(Mat(0));
+        let mat2: Arc<dyn Material> = Arc::new(Mat(1));
+        let mat3: Arc<dyn Material> = Arc::new(Mat(2));
 
         let sphere1 = Sphere::new(point!(1.0, 2.0, 3.0), 1.0, mat1.clone());
         let sphere2 = Sphere::new(point!(6.0, 7.0, 8.0), 1.0, mat2.clone());
@@ -536,21 +536,21 @@ mod test {
             int!(0.0, 1000.0),
         );
         assert!(hit.is_some());
-        assert!(Rc::ptr_eq(&hit.unwrap().material, &mat1));
+        assert!(Arc::ptr_eq(&hit.unwrap().material, &mat1));
 
         let hit = bvh.hit(
             &Ray::new(point!(6.0, 0.0, 8.0), vec3!(0.0, 1.0, 0.0), 0.0),
             int!(0.0, 1000.0),
         );
         assert!(hit.is_some());
-        assert!(Rc::ptr_eq(&hit.unwrap().material, &mat2));
+        assert!(Arc::ptr_eq(&hit.unwrap().material, &mat2));
 
         let hit = bvh.hit(
             &Ray::new(point!(-2.0, 0.0, -4.0), vec3!(0.0, -1.0, 0.0), 0.0),
             int!(0.0, 1000.0),
         );
         assert!(hit.is_some());
-        assert!(Rc::ptr_eq(&hit.unwrap().material, &mat3));
+        assert!(Arc::ptr_eq(&hit.unwrap().material, &mat3));
 
         let hit = bvh.hit(
             &Ray::new(point!(10.0), vec3!(0.0, 1.0, 0.0), 0.0),
@@ -561,9 +561,9 @@ mod test {
 
     #[test]
     fn test_bvh_bounding_box() {
-        let sphere1 = Sphere::new(point!(1.0, 2.0, 3.0), 1.0, Rc::new(Mat(0)));
-        let sphere2 = Sphere::new(point!(6.0, 7.0, 8.0), 1.0, Rc::new(Mat(1)));
-        let sphere3 = Sphere::new(point!(-2.0, -3.0, -4.0), 1.0, Rc::new(Mat(2)));
+        let sphere1 = Sphere::new(point!(1.0, 2.0, 3.0), 1.0, Arc::new(Mat(0)));
+        let sphere2 = Sphere::new(point!(6.0, 7.0, 8.0), 1.0, Arc::new(Mat(1)));
+        let sphere3 = Sphere::new(point!(-2.0, -3.0, -4.0), 1.0, Arc::new(Mat(2)));
 
         let bvh = BVH::new(vec![
             Box::new(sphere1),

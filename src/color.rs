@@ -23,7 +23,7 @@ impl Color {
         self.0[2]
     }
 
-    pub fn to_pixel(&self) -> (i32, i32, i32) {
+    pub fn to_pixel(&self) -> (u8, u8, u8) {
         let r = self.r();
         let g = self.g();
         let b = self.b();
@@ -35,9 +35,9 @@ impl Color {
 
         // Translate the [0,1] component values to the byte range [0,255].
         let intensity = Interval::new(0.000, 0.999);
-        let rbyte = (256.0 * intensity.clamp(r)) as i32;
-        let gbyte = (256.0 * intensity.clamp(g)) as i32;
-        let bbyte = (256.0 * intensity.clamp(b)) as i32;
+        let rbyte = (256.0 * intensity.clamp(r)) as u8;
+        let gbyte = (256.0 * intensity.clamp(g)) as u8;
+        let bbyte = (256.0 * intensity.clamp(b)) as u8;
 
         // Return the pixel color components.
         (rbyte, gbyte, bbyte)

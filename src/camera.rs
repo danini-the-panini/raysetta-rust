@@ -36,7 +36,7 @@ impl CameraOpts {
         }
     }
 
-    pub fn render_camera(&self, image_width: i32, image_height: i32) -> Camera {
+    pub fn render_camera(&self, image_width: usize, image_height: usize) -> Camera {
         Camera::new(self, image_width, image_height)
     }
 }
@@ -53,7 +53,7 @@ pub struct Camera {
 }
 
 impl Camera {
-    pub fn new(opts: &CameraOpts, image_width: i32, image_height: i32) -> Self {
+    pub fn new(opts: &CameraOpts, image_width: usize, image_height: usize) -> Self {
         let center = opts.lookfrom;
 
         // Determine viewport dimensions.
@@ -130,7 +130,7 @@ impl Camera {
         self.defocus_disk_v = v * defocus_radius;
     }
 
-    pub fn get_ray(&self, i: i32, j: i32) -> Ray {
+    pub fn get_ray(&self, i: usize, j: usize) -> Ray {
         // Construct a camera ray originating from the defocus disk and directed at a randomly
         // sampled point around the pixel location i, j.
 
